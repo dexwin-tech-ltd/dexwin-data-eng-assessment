@@ -6,7 +6,8 @@ from pipeline.config import RAW_DIR, STAGING_DIR
 
 
 def _read_csv(path: Path) -> pd.DataFrame:
-    df = pd.read_csv(path, dtype=str)
+    # Only empty cells are missing; keep literals like "N/A" so rejects show what the vendor sent.
+    df = pd.read_csv(path, dtype=str, keep_default_na=False, na_values=[""])
     df["source_file"] = path.name
     return df
 
@@ -31,8 +32,9 @@ def extract_orders(raw_dir: Path | None = None) -> pd.DataFrame:
     frames = [_read_csv(path) for path in sorted(raw_dir.glob("orders_*.csv"))]
     if not frames:
         raise FileNotFoundError(f"No orders_*.csv files under {raw_dir}")
-    # Concat keeps whatever columns each export shipped. Day-2 schema drift
-    # becomes NaN in the older columns instead of failing the job.
+    # Concat keeps whatever columns each export shipped (union of layouts).
+    # transform_orders maps column aliases such as order_ts -> created_at and
+    # fails on missing required columns.
     return pd.concat(frames, ignore_index=True)
 
 

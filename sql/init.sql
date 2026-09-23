@@ -1,5 +1,6 @@
--- DexMart warehouse schema as inherited.
--- Finance asked for uniqueness and FKs; neither made it into this file.
+-- DexMart warehouse schema.
+-- FKs from fact_orders to the dims are deliberately absent: orders with an
+-- unknown product/customer must still load (see FINDINGS.md).
 
 CREATE TABLE IF NOT EXISTS dim_customers (
     customer_id TEXT PRIMARY KEY,
@@ -16,16 +17,20 @@ CREATE TABLE IF NOT EXISTS dim_products (
     category TEXT
 );
 
+-- Grain: one row per order_id. amount/currency are as exported; amount_ghs is
+-- the reporting-currency value (NULL when amount or FX rate is unknown).
 CREATE TABLE IF NOT EXISTS fact_orders (
-    order_id TEXT,
+    order_id TEXT PRIMARY KEY,
     customer_id TEXT,
     product_id TEXT,
-    created_at TIMESTAMP,
+    created_at TIMESTAMPTZ,
     reporting_date DATE,
     amount NUMERIC,
     currency TEXT,
+    amount_ghs NUMERIC,
     qty INTEGER,
-    status TEXT
+    status TEXT,
+    source_file TEXT
 );
 
 CREATE TABLE IF NOT EXISTS daily_gmv (

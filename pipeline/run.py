@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 from pipeline.config import RAW_DIR, STAGING_DIR
 from pipeline.db import connect
@@ -24,8 +25,8 @@ from pipeline.transform import (
 
 
 def run_pipeline(raw_dir=None, staging_dir=None) -> dict:
-    raw_dir = raw_dir or RAW_DIR
-    staging_dir = staging_dir or STAGING_DIR
+    raw_dir = Path(raw_dir or RAW_DIR)
+    staging_dir = Path(staging_dir or STAGING_DIR)
 
     customers_raw = extract_customers(raw_dir)
     products_raw = extract_products(raw_dir)

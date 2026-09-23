@@ -17,8 +17,10 @@ GROUP BY order_id
 HAVING COUNT(*) > 1
 ORDER BY order_id;
 
-SELECT order_id, created_at, reporting_date, amount, currency, status
+SELECT order_id, created_at, reporting_date, amount, currency, amount_ghs, status, source_file
 FROM fact_orders
 ORDER BY order_id, created_at NULLS LAST;
+
+SELECT order_id, source_file, reason FROM rejected_rows ORDER BY order_id;
 
 SELECT * FROM daily_gmv ORDER BY reporting_date;

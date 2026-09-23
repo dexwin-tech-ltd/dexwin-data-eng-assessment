@@ -155,3 +155,42 @@ def test_duplicate_order_id_keeps_a_single_latest_row():
     assert len(out) == 2
     restated = out.loc[out["order_id"] == "ORD-1004"].iloc[0]
     assert float(restated["amount"]) == pytest.approx(10.00)
+
+
+def test_unknown_event_timestamp_layout_fails_loudly():
+    raw = pd.DataFrame(
+        [
+            {
+                "order_id": "ORD-X",
+                "customer_id": "C-1",
+                "product_id": "P-1",
+                "placed_on": "2026-03-11T09:00:00Z",
+                "amount": "10.00",
+                "currency": "GHS",
+                "status": "paid",
+            }
+        ]
+    )
+    with pytest.raises(ValueError, match="event timestamp"):
+        transform_orders(raw, _fx())
+
+
+def test_invalid_amount_is_flagged_for_rejected_rows():
+    raw = pd.DataFrame(
+        [
+            {
+                "order_id": "ORD-NA",
+                "customer_id": "C-1",
+                "product_id": "P-1",
+                "created_at": "2026-03-10T12:00:00Z",
+                "amount": "N/A",
+                "currency": "USD",
+                "qty": "1",
+                "status": "paid",
+            }
+        ]
+    )
+    out = transform_orders(raw, _fx())
+    assert pd.isna(out["amount"].iloc[0])
+    assert pd.isna(out["amount_ghs"].iloc[0])
+    assert "amount" in out["reject_reason"].iloc[0]
