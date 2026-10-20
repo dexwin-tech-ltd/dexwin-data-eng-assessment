@@ -6,7 +6,7 @@ from pipeline.extract import extract_fx_rates, extract_orders
 from pipeline.run import run_pipeline
 from pipeline.transform import transform_fx_rates, transform_orders
 
-
+ 
 def _fetchall(conn, sql, params=None):
     with conn.cursor() as cur:
         cur.execute(sql, params or ())

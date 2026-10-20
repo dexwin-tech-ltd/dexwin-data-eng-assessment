@@ -17,7 +17,7 @@ def transform_fx_rates(df: pd.DataFrame) -> pd.DataFrame:
     out["rate"] = pd.to_numeric(out["rate"], errors="coerce")
     return out[["rate_date", "base_ccy", "quote_ccy", "rate"]]
 
-
+ 
 def parse_event_ts(series: pd.Series) -> pd.Series:
     # Finance confirmed source timestamps are already UTC.
     return pd.to_datetime(series, errors="coerce")
@@ -49,7 +49,8 @@ def dedupe_orders(df: pd.DataFrame) -> pd.DataFrame:
 def transform_orders(raw: pd.DataFrame, fx: pd.DataFrame | None = None) -> pd.DataFrame:
     df = raw.copy()
     if "created_at" not in df.columns:
-        df["created_at"] = pd.NaT
+        df["created_at"] = _resolve_event_ts(df)
+            df = df.drop(columns=["order_ts"], errors="ignore")
 
     df["created_at"] = parse_event_ts(df["created_at"])
     df["amount"] = clean_amount(df["amount"])
