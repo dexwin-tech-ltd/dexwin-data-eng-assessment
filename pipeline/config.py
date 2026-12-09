@@ -16,4 +16,5 @@ REPORTING_CCY = os.getenv("REPORTING_CCY", "GHS")
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql://dexmart:dexmart@localhost:5432/warehouse",
+
 )

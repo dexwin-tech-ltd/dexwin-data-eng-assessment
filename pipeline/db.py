@@ -1,4 +1,5 @@
 import os
+import pipeline
 from urllib.parse import urlparse
 
 import psycopg2
