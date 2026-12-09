@@ -7,19 +7,34 @@ def _records(df: pd.DataFrame) -> list[tuple]:
     return [tuple(row) for row in cleaned.itertuples(index=False, name=None)]
 
 
-def insert_frame(conn, table: str, df: pd.DataFrame) -> int:
+def upsert_frame(cur, table: str, df: pd.DataFrame, key: str) -> int:
+    """Insert rows, updating existing ones on `key` conflict. Does not commit.
+
+    `df` must hold at most one row per `key`: Postgres rejects an
+    ON CONFLICT DO UPDATE batch that touches the same key twice.
+    """
     if df.empty:
         return 0
     cols = list(df.columns)
-    sql = f"INSERT INTO {table} ({', '.join(cols)}) VALUES %s"
-    with conn.cursor() as cur:
-        execute_values(cur, sql, _records(df))
-    conn.commit()
+    updates = ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c != key)
+    conflict = f"DO UPDATE SET {updates}" if updates else "DO NOTHING"
+    sql = (
+        f"INSERT INTO {table} ({', '.join(cols)}) VALUES %s "
+        f"ON CONFLICT ({key}) {conflict}"
+    )
+    execute_values(cur, sql, _records(df))
     return len(df)
 
 
-def refresh_daily_gmv(conn) -> None:
-    sql = """
+def refresh_daily_gmv(cur) -> None:
+    """Rebuild the mart from fact_orders. Does not commit.
+
+    Full rebuild (delete + insert) so re-runs replace, rather than collide with,
+    existing reporting_date rows.
+    """
+    cur.execute("DELETE FROM daily_gmv")
+    cur.execute(
+        """
         INSERT INTO daily_gmv (reporting_date, order_count, gmv)
         SELECT reporting_date,
                COUNT(*)::int,
@@ -27,19 +42,17 @@ def refresh_daily_gmv(conn) -> None:
         FROM fact_orders
         WHERE reporting_date IS NOT NULL
         GROUP BY reporting_date
-    """
-    with conn.cursor() as cur:
-        cur.execute(sql)
-    conn.commit()
+        """
+    )
 
 
 def load_warehouse(conn, customers: pd.DataFrame, products: pd.DataFrame, orders: pd.DataFrame) -> dict:
-    """Write dims + facts. Order of work is an implementation detail."""
-    # Refresh the mart first so dashboards are not empty *during* the load.
-    # Facts / dims follow. A later pass was going to parallelize these three
-    # inserts (they look independent) once someone adds foreign keys.
-    refresh_daily_gmv(conn)
+    """Write dims, then facts, then rebuild the mart, in one transaction.
 
+    Order matters: daily_gmv aggregates fact_orders, so it must run after the
+    facts land. A single transaction makes the run all-or-nothing, and readers
+    keep seeing the previous committed mart until the commit.
+    """
     fact_cols = [
         "order_id",
         "customer_id",
@@ -52,9 +65,12 @@ def load_warehouse(conn, customers: pd.DataFrame, products: pd.DataFrame, orders
         "status",
     ]
 
-    counts = {
-        "fact_orders": insert_frame(conn, "fact_orders", orders[fact_cols]),
-        "dim_customers": insert_frame(conn, "dim_customers", customers),
-        "dim_products": insert_frame(conn, "dim_products", products),
-    }
+    with conn:  # commits on success, rolls back on any exception
+        with conn.cursor() as cur:
+            counts = {
+                "dim_customers": upsert_frame(cur, "dim_customers", customers, "customer_id"),
+                "dim_products": upsert_frame(cur, "dim_products", products, "product_id"),
+                "fact_orders": upsert_frame(cur, "fact_orders", orders[fact_cols], "order_id"),
+            }
+            refresh_daily_gmv(cur)
     return counts

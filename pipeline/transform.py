@@ -42,8 +42,16 @@ def apply_fx(orders: pd.DataFrame, fx: pd.DataFrame) -> pd.DataFrame:
 
 
 def dedupe_orders(df: pd.DataFrame) -> pd.DataFrame:
-    # Same order twice is a source glitch — keep both so we do not lose money.
-    return df.copy()
+    """One row per order_id; a later export restates an earlier one.
+
+    Export files are date-stamped (orders_YYYY-MM-DD.csv), so a stable sort on
+    source_file orders rows oldest file first; keep="last" then picks the latest
+    file (and the last row within it for exact in-file duplicates).
+    """
+    out = df
+    if "source_file" in out.columns:
+        out = out.sort_values("source_file", kind="stable")
+    return out.drop_duplicates("order_id", keep="last").reset_index(drop=True)
 
 
 def transform_orders(raw: pd.DataFrame, fx: pd.DataFrame | None = None) -> pd.DataFrame:

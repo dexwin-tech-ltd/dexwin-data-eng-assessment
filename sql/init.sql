@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS dim_products (
 );
 
 CREATE TABLE IF NOT EXISTS fact_orders (
-    order_id TEXT,
+    order_id TEXT PRIMARY KEY,
     customer_id TEXT,
     product_id TEXT,
     created_at TIMESTAMP,
