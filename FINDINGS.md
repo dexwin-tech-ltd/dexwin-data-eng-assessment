@@ -1,4 +1,4 @@
-# Issues discovered:
+## Finding
 
 init.sql:
 dim_customers;
