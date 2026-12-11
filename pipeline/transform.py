@@ -43,6 +43,7 @@ def apply_fx(orders: pd.DataFrame, fx: pd.DataFrame) -> pd.DataFrame:
 
 def dedupe_orders(df: pd.DataFrame) -> pd.DataFrame:
     # Same order twice is a source glitch — keep both so we do not lose money.
+    # dedup_order= pd.drop_duplicates(subset= "order_id")
     return df.copy()
 
 
